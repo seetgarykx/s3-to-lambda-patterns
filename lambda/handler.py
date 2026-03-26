@@ -43,12 +43,25 @@ DESTINATION_BUCKET = os.environ.get("DESTINATION_BUCKET", "")
 
 
 def _extract_s3_metadata(detail: dict[str, Any]) -> dict[str, str]:
-    """Extract and decode bucket name and object key from an EventBridge detail."""
-    request_params = detail.get("requestParameters", {})
-    bucket_name = request_params.get("bucketName", "")
-    object_key = urllib.parse.unquote_plus(
-        request_params.get("key", "")
-    )
+    """Extract and decode bucket name and object key from an EventBridge detail.
+
+    Supports both native S3-to-EventBridge notifications ("Object Created")
+    and legacy CloudTrail-based events ("AWS API Call via CloudTrail").
+    """
+    # Native S3-to-EventBridge schema (detail-type: "Object Created")
+    bucket_info = detail.get("bucket", {})
+    object_info = detail.get("object", {})
+    bucket_name = bucket_info.get("name", "")
+    object_key = urllib.parse.unquote_plus(object_info.get("key", ""))
+
+    # Fallback: legacy CloudTrail-based schema
+    if not bucket_name:
+        request_params = detail.get("requestParameters", {})
+        bucket_name = request_params.get("bucketName", "")
+        object_key = urllib.parse.unquote_plus(
+            request_params.get("key", "")
+        )
+
     return {"bucket": bucket_name, "key": object_key}
 
 
@@ -116,15 +129,27 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     """
     logger.info("Event received: %s", json.dumps(event, default=str))
 
+    detail_type = event.get("detail-type", "")
     detail = event.get("detail", {})
-    event_name = detail.get("eventName", "")
 
-    if event_name != "PutObject":
-        logger.warning("Unsupported event type: %s — skipping", event_name)
-        return {
-            "statusCode": 200,
-            "body": {"message": "Unsupported event type", "eventName": event_name},
-        }
+    # Accept native S3 EventBridge notifications and legacy CloudTrail events
+    supported_types = {"Object Created", "AWS API Call via CloudTrail"}
+    if detail_type not in supported_types:
+        # For CloudTrail events, also check the eventName field
+        event_name = detail.get("eventName", "")
+        if event_name != "PutObject":
+            logger.warning(
+                "Unsupported detail-type: %s (eventName: %s) — skipping",
+                detail_type,
+                event_name,
+            )
+            return {
+                "statusCode": 200,
+                "body": {
+                    "message": "Unsupported event type",
+                    "detail-type": detail_type,
+                },
+            }
 
     metadata = _extract_s3_metadata(detail)
     bucket = metadata["bucket"]

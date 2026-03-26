@@ -144,3 +144,14 @@ samconfig.toml
 
 #jbesw-specific
 testData/
+
+# Terraform
+.build/
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfplan
+
+# Python
+__pycache__/
+*.pyc

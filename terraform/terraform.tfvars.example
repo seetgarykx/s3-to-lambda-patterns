@@ -1,0 +1,17 @@
+# =============================================================================
+# Example terraform.tfvars – S3-to-Lambda Patterns Migration
+# Copy to terraform.tfvars and customise before applying.
+# =============================================================================
+
+environment    = "dev"
+project_prefix = "s3lambda"
+aws_region     = "ap-southeast-1" # DO NOT CHANGE – Singapore residency enforced
+
+# Optional: FFmpeg Lambda Layer ARN for video resize pattern
+# ffmpeg_layer_arn = "arn:aws:lambda:ap-southeast-1:123456789012:layer:ffmpeg:1"
+
+# Optional: Elasticsearch domain endpoint for doc repository
+# es_domain_endpoint = "https://search-my-domain-abc123.ap-southeast-1.es.amazonaws.com"
+
+# Translation target languages (space-separated language codes)
+# translation_target_language = "fr es it"
